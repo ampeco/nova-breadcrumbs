@@ -86,8 +86,8 @@ class Breadcrumbs extends NovaBreadcrumbs {
             return;
         }
 
-        if (!$this->resource->model()->exists && ($this->request->viaResource && $this->request->viaResourceId)) {
-            if ($parent = $this->request->findParentResource()) {
+        if (!$this->resource->model()->exists && ($this->request->viaResource && $this->request->viaResourceId) && !is_null($this->request->viaResource())) {
+            if (($parent = $this->request->findParentResource()) && !is_null($parent->model())) {
                 $this->getRelationshipTree($parent);
             }
         }
@@ -209,10 +209,10 @@ class Breadcrumbs extends NovaBreadcrumbs {
             if (is_string($relatedResourceClass)) {
                 $relatedResourceClass = new $relatedResourceClass(new ($relatedResourceClass::$model));
             }
-            return [
-                Breadcrumb::indexResource($relatedResourceClass),
+            return array_filter([
+                is_null($relatedResourceClass) ? null : Breadcrumb::indexResource($relatedResourceClass),
                 Breadcrumb::make(__("Attach")),
-            ];
+            ]);
         }
 
         return Arr::wrap(Breadcrumb::make(__(Str::ucfirst($type)), null));

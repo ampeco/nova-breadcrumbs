@@ -32,6 +32,10 @@ class InterceptBreadcrumbs {
             $request = NovaRequest::createFrom($request);
             $response = $next($request);
 
+            if (!$response->isSuccessful()) {
+                return $response;
+            }
+
             if ($response->original instanceof View) {
                 $responseData = $response->original->getData();
                 $responsePage = $responseData['page'];
@@ -47,10 +51,29 @@ class InterceptBreadcrumbs {
             $responsePage['props'] ??= [];
             $responsePage['props']['breadcrumbs'] = $this->getBreadcrumbs($request);
 
-            return Inertia::render($responsePage['component'], $responsePage['props']);
+            return $this->withStatusAndHeadersOf(
+                $response,
+                Inertia::render($responsePage['component'], $responsePage['props'])->toResponse($request)
+            );
         } else {
             return $next($request);
         }
+    }
+
+    protected function withStatusAndHeadersOf(Response $original, Response $rendered) {
+        $rendered->setStatusCode($original->getStatusCode());
+
+        foreach ($original->headers->allPreserveCaseWithoutCookies() as $name => $values) {
+            if (!in_array(strtolower($name), ["content-type", "content-length"])) {
+                $rendered->headers->set($name, $values);
+            }
+        }
+
+        foreach ($original->headers->getCookies() as $cookie) {
+            $rendered->headers->setCookie($cookie);
+        }
+
+        return $rendered;
     }
 
     protected function getBreadcrumbs(NovaRequest $request) {
